@@ -17,10 +17,13 @@ app.use(cookieParser()); // To access and set cookies in user's browser from our
 // Routes importing
 import userRouter from "./routes/user.routes.js";
 import planRouter from "./routes/workoutPlan.routes.js";
+// import historyRouter from "./routes/history.routes.js"
+import historyRouter from "./routes/history.routes.js";
 
 // Routes declaration
 app.use("/api/v1/users", userRouter);
 app.use("/api/v1/plans", planRouter);
+app.use("/api/v1/history", historyRouter);
 
 
 export {app}

@@ -22,11 +22,19 @@ const generateAcessAndRefreshTokens = async (userId) => {
 };
 
 const registerUser = asyncHandler(async (req, res) => {
-  const { name, email, password } = req.body; // Data coming from a form or direct JSON comes in req.body
-  console.log("Email :", email);
-  console.log(req.body);
-  if ([name, email, password].some((field) => field?.trim() === "")) {
-    throw new ApiError(400, "All fields are required");
+  const { name, email, password, confirmPassword } = req.body; // Data coming from a form or direct JSON comes in req.body
+  // console.log(req.body);
+  if ([name, email, password, confirmPassword].some((field) => field?.trim() === "")) {
+    throw new ApiError(401, "All fields are required");
+  }
+  if(name.length < 3 || name.length >= 30){
+    throw new ApiError(402, "Name should contain more than 2 characters.");
+  }
+  if(password.length < 8 || password.length > 20){
+    throw new ApiError(402, "Password should contain more than 7 characters.");
+  }
+  if(password !== confirmPassword){
+    throw new ApiError(402, "Password not matches with confirm password.");
   }
   const existingUser = await User.findOne({ email }); // Returns the first user with email it finds in DB.
   if (existingUser) {
@@ -45,7 +53,7 @@ const registerUser = asyncHandler(async (req, res) => {
   }
   return res
     .status(201)
-    .json(new ApiResponse(200, createdUser, "User Registered Successfully!"));
+    .json(new ApiResponse(200, createdUser, "Account created Successfully!"));
 });
 
 const loginUser = asyncHandler(async (req, res) => {
@@ -87,6 +95,7 @@ const loginUser = asyncHandler(async (req, res) => {
 });
 
 const logout = asyncHandler(async (req, res) => {
+  // console.log("Logout func");
   await User.findByIdAndUpdate(
     req.user._id,
     {
@@ -152,4 +161,73 @@ const changePassword = asyncHandler( async (req, res) => {
   )
 });
 
-export { registerUser, loginUser, logout, refreshAccessToken, getCurrentUser, changePassword };
+const forgotPassword = asyncHandler(async (req, res) => {
+  const { email } = req.body;
+
+  if (!email || email.trim() === "") {
+    throw new ApiError(400, "Please provide your account email address.");
+  }
+
+  const user = await User.findOne({ email: email.toLowerCase() });
+
+  if (!user) {
+    throw new ApiError(404, "User with this email does not exist.");
+  }
+
+  // Set expiration limit window to 15 minutes from now
+  user.forgotPasswordExpiry = Date.now() + 15 * 60 * 1000; 
+  await user.save({ validateBeforeSave: false });
+
+  // Return the user ID back safely as our operational identifier token
+  return res
+    .status(200)
+    .json(
+      new ApiResponse(
+        200, 
+        { token: user._id }, 
+        "Account verified successfully! Proceeding to reset form parameters."
+      )
+    );
+});
+
+const resetPassword = asyncHandler(async (req, res) => {
+  const { token, newPassword } = req.body; // 'token' here maps directly to user._id sent from frontend
+
+  if (!token) {
+    throw new ApiError(400, "Security identification parameter is missing.");
+  }
+
+  if (!newPassword) {
+    throw new ApiError(400, "New password parameters are required.");
+  }
+
+  if (newPassword.length < 8 || newPassword.length > 20) {
+    throw new ApiError(400, "Password should contain between 8 and 20 characters.");
+  }
+
+  // Query by database _id and check if current clock time is less than the expiration parameter
+  const user = await User.findOne({
+    _id: token,
+    forgotPasswordExpiry: { $gt: Date.now() } 
+  });
+
+  if (!user) {
+    throw new ApiError(400, "The reset request session has expired or is invalid. Please try again.");
+  }
+
+  // Update password parameter (triggers your pre-save bcrypt hash action automatically)
+  user.password = newPassword;
+
+  // Clear tracking timestamp parameter
+  user.forgotPasswordExpiry = undefined;
+
+  await user.save();
+
+  return res
+    .status(200)
+    .json(
+      new ApiResponse(200, {}, "Your account credentials have been successfully updated.")
+    );
+});
+
+export { registerUser, loginUser, logout, refreshAccessToken, getCurrentUser, changePassword, forgotPassword, resetPassword };
