@@ -3,8 +3,6 @@ import { ApiError } from "../utils/ApiError.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
 import { asyncHandler } from "../utils/AsyncHandler.js";
 
-// Inserting standard workout plans into the system.
-const ADMIN_USER_ID = "asn1234ac";
 const standardPlans = [
   {
     id: "beginner-full-body",
@@ -186,54 +184,29 @@ const standardPlans = [
   },
 ];
 
-// Add verifyJWT middleware
 const getAllPlans = asyncHandler(async (req, res) => {
-  // verify if user is loggedin.
   const userId = req.user?._id;
   if (!userId) {
     throw new ApiError(401, "Unauthorized request (user not found)");
   }
-  /*
-    2. FETCH ONLY CUSTOM PLANS FROM THE DATABASE
-    We only extract the customized workout blueprints that belong specifically 
-    to the currently authenticated user session.
-  */
- console.log("dbCustomPlans");
   const dbCustomPlans = await WorkoutPlan.find({ user: userId }).sort({ createdAt: -1 });
-  // console.log(dbCustomPlans);
-
   if (!dbCustomPlans) {
     throw new ApiError(500, "Something went wrong while pulling custom dashboard records");
   }
-
-  /*
-    3. DYNAMICALLY MERGE BOTH SOURCES IN MEMORY
-    Using the JavaScript spread operator (...), we can combine your raw local array files 
-    and your Mongoose database document arrays into one single payload.
-    
-    This ensures your newly created plans show up right next to your standard application plans.
-  */
   const combinedWorkoutFeed = [
-    ...dbCustomPlans,   // Puts your custom workout entries at the top of the feed list
-    ...standardPlans    // Appends the default out-of-the-box workout structures below
+    ...dbCustomPlans,   
+    ...standardPlans    
   ];
-
-  // console.log(`Successfully compiled feed. Total plans dispatched: ${combinedWorkoutFeed.length}`);
-
-  // 4. Return the unified single array layout context back to your frontend
   return res
     .status(200)
     .json(new ApiResponse(200, combinedWorkoutFeed, "Standard and custom plans successfully compiled and fetched"));
 });
 
 const createCustomPlan = asyncHandler(async (req, res) => {
-  // Check loggedIn or not.
   const user = req.user?._id;
-
   if (!user) {
     throw new ApiError(401, "Unauthorized request(user not found)");
   }
-  // Get plan details.
   const {
     name,
     duration,
@@ -243,12 +216,6 @@ const createCustomPlan = asyncHandler(async (req, res) => {
     description,
     exercises,
   } = req.body;
-
-  //     In real projects, always:
-  // 👉 Transform frontend data before saving
-  // 👉 Never trust raw req.body
-
-  // Insert details into the DB.
   const plan = await WorkoutPlan.create({
     planName: name,
     user: user._id,
@@ -259,13 +226,9 @@ const createCustomPlan = asyncHandler(async (req, res) => {
     targetAreas,
     exercises,
   });
-  // console.log("Not ALl good 2");
   if (!plan) {
-    // console.log("Not ALl good");
     throw new ApiError(500, "Something went wrong while creating the plan");
   }
-  // Return res.
-  // console.log("Plan created");
   return res
     .status(200)
     .json(new ApiResponse(201, plan, "Custom Plan created"));
@@ -302,34 +265,24 @@ const deleteCustomPlan = asyncHandler(async (req, res) => {
 });
 
 const updateCustomPlan = asyncHandler(async (req, res) => {
-  // 1. Verify if user is logged in
-  // CHANGED: Saved as 'user' to match your createCustomPlan logic precisely
   const user = req.user?._id; 
-    console.log("Here");
     if (!user) {
       throw new ApiError(401, "Unauthorized request (user not found)");
     }
     console.log("Here2");
-
-  // 2. Extract the plan ID from the URL parameters
-  
   const { id } = req.params;
   if (!id) {
     throw new ApiError(400, "Workout plan ID is required");
   }
-  
-  // 3. Extract update data from request body
   const { name, duration, difficulty, calories, targetAreas, description, exercises } = req.body;
-  
-  // 4. Find the plan and update it in one clean atomic step
   const updatedPlan = await WorkoutPlan.findOneAndUpdate(
     { 
       _id: id, 
-      user: user // 🧠 FIX: Using 'user' here fixes the "userId is not defined" crash!
+      user: user
     }, 
     {
       $set: {
-        planName: name, // Maps frontend 'name' property to backend 'planName' schema key
+        planName: name, 
         duration,
         difficulty,
         calories,
@@ -338,17 +291,11 @@ const updateCustomPlan = asyncHandler(async (req, res) => {
         exercises
       }
     },
-    { new: true, runValidators: true } // Returns the modified document instead of the old one
+    { new: true, runValidators: true } 
   );
-  
-  console.log(updatedPlan);
-  // 5. Check if the query found a plan matching both criteria
   if (!updatedPlan) {
     throw new ApiError(404, "Workout plan not found or you are unauthorized to modify this file");
   }
-
-  // 6. Return response back up the line
-  console.log("Plan edited");
   return res
     .status(200)
     .json(new ApiResponse(200, updatedPlan, "Custom workout plan successfully updated"));

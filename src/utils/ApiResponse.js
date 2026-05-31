@@ -5,7 +5,7 @@ class ApiResponse {
         this.statusCode = statusCode;
         this.data = data;
         this.message = message;
-        this.success = statusCode < 400; // Read about API status codes. A basic understanding of these status codes is necessary for backend dev.
+        this.success = statusCode < 400; 
     }
 } 
 

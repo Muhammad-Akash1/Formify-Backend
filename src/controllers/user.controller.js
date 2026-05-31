@@ -1,15 +1,14 @@
-// To use form-data in Postman, must have to use multer. Otherwise use raw->JSON (name is not destructuring error).
 import { asyncHandler } from "../utils/AsyncHandler.js";
 import { ApiError } from "../utils/ApiError.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
-import { User } from "../models/user.models.js"; // This user can directly contact with DB bcz it's made through mongoose.
+import { User } from "../models/user.models.js"; 
 import jwt from "jsonwebtoken";
 
 const generateAcessAndRefreshTokens = async (userId) => {
   try {
     const user = await User.findById(userId);
-    const accessToken = await user.generateAccessToken(); // An error(jwt must be a string) encountered here(not using await and returning promise).
-    const refreshToken = await user.generateRefreshToken(); // An error(jwt must be a string) encountered here(not using await and returning promise).
+    const accessToken = await user.generateAccessToken(); 
+    const refreshToken = await user.generateRefreshToken();
     user.refreshToken = refreshToken; 
     await user.save({ validateBeforeSave: false });
     return { accessToken, refreshToken }
@@ -22,8 +21,7 @@ const generateAcessAndRefreshTokens = async (userId) => {
 };
 
 const registerUser = asyncHandler(async (req, res) => {
-  const { name, email, password, confirmPassword } = req.body; // Data coming from a form or direct JSON comes in req.body
-  // console.log(req.body);
+  const { name, email, password, confirmPassword } = req.body; 
   if ([name, email, password, confirmPassword].some((field) => field?.trim() === "")) {
     throw new ApiError(401, "All fields are required");
   }
@@ -36,7 +34,7 @@ const registerUser = asyncHandler(async (req, res) => {
   if(password !== confirmPassword){
     throw new ApiError(402, "Password not matches with confirm password.");
   }
-  const existingUser = await User.findOne({ email }); // Returns the first user with email it finds in DB.
+  const existingUser = await User.findOne({ email });
   if (existingUser) {
     throw new ApiError(409, "User with this email already exists.");
   }
@@ -65,17 +63,16 @@ const loginUser = asyncHandler(async (req, res) => {
   if (!user) {
     throw new ApiError(404, "User with this email does'nt exists");
   }
-  const isPasswordValid = await user.isPasswordCorrect(password); // An error is solved here. This method requires to await.
+  const isPasswordValid = await user.isPasswordCorrect(password);
   if (!isPasswordValid) {
     throw new ApiError(404, "Incorrect credentials");
   }
   const { accessToken, refreshToken } = await generateAcessAndRefreshTokens(
     user._id
   );
-  // console.log("Access Token: ", accessToken);
   const loggedInUser = await User.findById(user._id).select(
     "-password -refreshToken"
-  ); // We are taking new DB instance of user bcz previous one was before we generate access and refresh token. It will not have access to these. So we take a new instance which has access to refresh and access tokens. We will send this user in response.
+  ); 
   const options = {
     httpOnly: true,
     secure: false,
@@ -85,7 +82,6 @@ const loginUser = asyncHandler(async (req, res) => {
     .cookie("accessToken", accessToken, options)
     .cookie("refreshToken", refreshToken, options)
     .json(
-      // Its a good practice to send access and refresh token is response as below.
       new ApiResponse(
         200,
         { user: loggedInUser, accessToken, refreshToken },
@@ -95,11 +91,10 @@ const loginUser = asyncHandler(async (req, res) => {
 });
 
 const logout = asyncHandler(async (req, res) => {
-  // console.log("Logout func");
   await User.findByIdAndUpdate(
     req.user._id,
     {
-    //   $set: { refreshToken: undefined },
+
          $unset: {refreshToken: 1},
     },
     {
@@ -140,12 +135,6 @@ const refreshAccessToken = asyncHandler( async (req, res) => {
   } catch (error) {
     throw new ApiError(401, error?.message || "Invalid refresh token")
   }
-});
-
-const getCurrentUser = asyncHandler( async (req, res) => {
-  return res.status(200).json(
-    new ApiResponse(200, req.user, "Current user fetched successfully")
-  )
 });
 
 const changePassword = asyncHandler( async (req, res) => {
@@ -230,4 +219,4 @@ const resetPassword = asyncHandler(async (req, res) => {
     );
 });
 
-export { registerUser, loginUser, logout, refreshAccessToken, getCurrentUser, changePassword, forgotPassword, resetPassword };
+export { registerUser, loginUser, logout, refreshAccessToken, changePassword, forgotPassword, resetPassword };
